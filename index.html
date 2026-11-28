@@ -71,29 +71,7 @@ nav button.on{color:#a3e635;font-weight:800}nav button span{display:block;font-s
 <div id="lock"></div>
 <script>
 function rep(n,v){return Array(n).fill(v)}
-function seed(){return {
-plan:{start:'2026-05-14',end:'2029-05-13'},
-comps:[
-{id:'cf',name:'Core Flexible (plan-managed)',months:3,amts:rep(12,12764.2)},
-{id:'cc',name:'Choice and Control (plan management)',months:1,amts:rep(36,104.45)},
-{id:'dl',name:'Improved Daily Living Skills',months:6,amts:[23607.87,23607.87,12735.39,12735.39,4013.4,1685.52]},
-{id:'sc',name:'Support Coordination',months:12,amts:[3004.2,1201.68,1201.68]},
-{id:'rt',name:'Recurring Transport (self-managed)',months:12,amts:[1189.34,1189.33,1189.33]}],
-lines:[
-{id:'l1',comp:'cf',name:'Self-care – Saturday',rate:98.83,total:10278.32},
-{id:'l2',comp:'cf',name:'Self-care – Sunday',rate:127.43,total:13252.72},
-{id:'l3',comp:'cf',name:'Personal domestic activities',rate:59.06,total:46066.8},
-{id:'l4',comp:'cf',name:'Household tasks',rate:58.03,total:5570.88},
-{id:'l5',comp:'cf',name:'Group activities – Saturday (1:2)',rate:49.42,total:19570.32},
-{id:'l6',comp:'cf',name:'Community access – weekday',rate:70.23,total:58431.36},
-{id:'l7',comp:'cc',name:'Plan management monthly fee',rate:0,total:3760.2},
-{id:'l8',comp:'dl',name:'Occupational therapist',rate:193.99,total:17459.1},
-{id:'l9',comp:'dl',name:'Psychologist',rate:232.99,total:6989.7},
-{id:'l10',comp:'dl',name:'Daily planning and budgeting',rate:70.23,total:16855.2},
-{id:'l11',comp:'dl',name:'Skill development and training',rate:70.23,total:37081.44},
-{id:'l12',comp:'sc',name:'Support coordination level 2',rate:100.14,total:5407.56},
-{id:'l13',comp:'rt',name:'Recurring transport',rate:0,total:3568}],
-inv:[]}}
+function seed(){return {plan:{start:'',end:''},comps:[],lines:[],inv:[]}}
 var RET=null,FSEL=null,OPEN={hours:1,log:1,add:1,hist:1},scr=null,S=seed(),tab='sum',pend=null,lastLine='',timer=null;
 var $=function(s){return document.querySelector(s)};
 var uid=function(){return Math.random().toString(36).slice(2,9)};
@@ -1005,7 +983,7 @@ function moreCard(){
   var P=getPerson(),h='<details class="card acc" data-o="more"><summary><span><span class="ttl">\u22ef More</span><div class="sm">About me, app lock, backup, past plans</div></span><span class="chev">▾</span></summary>';
   if(scr!=='more')return h+'</details>';
   function b(id,t,sm){return '<button class="pick" data-act="gomore" data-id="'+id+'"><b>'+t+'</b><span class="sm">'+sm+'</span></button>'}
-  return h+b('me','\ud83d\udc64 About Me',P.name?esc(P.name)+' \u00b7 stays on this phone':'Name and NDIS number')+b('lock','\ud83d\udd12 App Lock',pinObj()?'PIN is on':'Not set')+b('bk','\ud83d\udcbe Backup &amp; Restore','Save or restore your data')+((S.archive||[]).length?b('past','\ud83d\udcda Past Plans','('+S.archive.length+')'):'')+'</details>';
+  return h+b('me','\ud83d\udc64 About Me',P.name?esc(P.name)+' \u00b7 stays on this phone':'Name and NDIS number')+b('lock','\ud83d\udd12 App Lock',pinObj()?'PIN is on':'Not set')+b('bk','\ud83d\udcbe Backup &amp; Restore','Save or restore your data')+((S.archive||[]).length?b('past','\ud83d\udcda Past Plans','('+S.archive.length+')'):'')+'<div class="sec" style="margin-top:14px">Start Fresh</div><p class="hint">Starts a new, empty plan. Your current plan and invoices are moved to Past plans, so nothing is lost.</p><button class="full sec2" data-act="newblank">'+(pend==='nb'?'Tap again to start a new empty plan':'\u2728 Start a new empty plan')+'</button></details>';
 }
 function planView(){
   var has=S.comps.length>0;function gm(o,x){return has&&scr!==o?'':x}
@@ -1018,7 +996,8 @@ function planView(){
 }
 
 
-var VERSION='0.55',LOG=[
+var VERSION='0.56',LOG=[
+['0.56','29 Nov 2026',['New installs start with an empty plan and a Set Up Your Plan screen, ready for anyone to use (no preloaded plan)','Plan, More: new Start a new empty plan button; your current plan and invoices move to Past plans','Your own saved plan and invoices are not changed by this update']],
 ['0.55','29 Nov 2026',['Matching purple and green colours on every page, bar and button','New badge picture at the top of each page and larger on the About screen']],
   ['0.54','28 Nov 2026',['Optional PIN lock: a front page asks for your PIN when the app opens and after a minute away; set, change or turn it off in Plan, More, App Lock','Bottom bar now sits straight above the phone navigation bar (removed the extra space)','Bigger app icon in the launcher, plus a themed-icon version','Logo shown on the About screen']],
 ['0.53','28 Nov 2026',['App icon changed to the NDIS Budget Buddy design you supplied (shows after the Android app is rebuilt)']],
@@ -1293,7 +1272,7 @@ document.addEventListener('click',function(e){
   }else if(a==='about'){tab='about';scr=null;pend=null;render();window.scrollTo(0,0)}
   else if(a==='newblank'){
     if(pend!=='nb'){pend='nb';render();return}
-    archiveCurrent();S.plan={start:'',end:''};S.comps=[];S.lines=[];S.inv=[];pend=null;scr=null;save();render();window.scrollTo(0,0);
+    snap('Started a new empty plan');archiveCurrent();S.plan={start:'',end:''};S.comps=[];S.lines=[];S.inv=[];pend=null;scr=null;tab='plan';save();render();window.scrollTo(0,0);toast('New empty plan started. Your old plan is in Past plans',true);
   }else if(a==='doimport'){
     var m=importPlan($('#np-text').value);if(m){$('#np-msg').textContent=m;return}
     tab='sum';scr=null;pend=null;render();window.scrollTo(0,0);
