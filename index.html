@@ -201,9 +201,15 @@ function provLists(){var a=provAll(),cs={},ns={};a.forEach(function(x){if(x.c)cs
 function provTxt(i){var a=[];if(i.prov)a.push(i.prov);if(i.co)a.push(i.co);if(i.note)a.push(i.note);return a.join(' \u00b7 ')}
 function trRate(){var r=NaN;try{r=parseFloat(localStorage.getItem('ndis2trate'))}catch(e){}return r>0?r:1}
 function maxFor(){var l=S.lines.find(function(x){return x.id===$('#f-line').value}),h=parseFloat($('#f-hours').value),r=l&&lrate(l,pd($('#f-date').value||fd(today())));return(l&&r&&h)?{max:Math.round(h*r*100)/100,rate:r,h:h}:null}
-function warnAmt(){var w=$('#f-warn');if(!w)return;var m=maxFor(),a=parseFloat($('#f-amt').value)||0;
-  if(m&&a>m.max+0.005){w.innerHTML='<b style="color:var(--bad)">\u26a0\ufe0f Charged '+money(a)+' is '+money(a-m.max)+' more than the maximum of '+money(m.max)+'</b> ('+hrs(m.h)+' at '+money(m.rate)+'/h). Check the invoice.';w.style.display='block'}
-  else w.style.display='none'}
+function overMax(x,date){var out=[],l=S.lines.find(function(y){return y.id===x.line}),r=l&&lrate(l,pd(date)),mx=(r&&x.hours)?Math.round(x.hours*r*100)/100:0;
+  if(mx&&(+x.amt||0)>mx+0.005)out.push({lv:2,t:(l?l.name+': ':'')+'charged '+money(x.amt)+' is '+money(x.amt-mx)+' over the maximum of '+money(mx)+' ('+hrs(x.hours)+' at '+money(r)+'/h)'});
+  var te=$('#f-trate'),tr=(te&&parseFloat(te.value))||trRate(),tm=((+x.km||0)&&tr)?Math.round(x.km*tr*100)/100:0;
+  if(tm&&(+x.travel||0)>tm+0.005)out.push({lv:2,t:'Travel '+money(x.travel)+' is '+money(x.travel-tm)+' over the maximum of '+money(tm)+' ('+x.km+' km at '+money(tr)+'/km)'});
+  return out}
+function warnAmt(){var w=$('#f-warn');if(!w)return;var x=readInvItem(),d=$('#f-date').value||fd(today()),o=overMax(x,d);
+  if(o.length){w.innerHTML=o.map(function(r){return '<b style="color:var(--bad)">⚠️ '+esc(r.t)+'.</b>'}).join('<br>')+'<br>Check the invoice before you add it.';w.style.display='block'}else w.style.display='none';
+  var t=$('#f-total');if(t){var ti=(+x.amt||0)+(+x.travel||0),pt=0;INVPEND.forEach(function(p){pt+=p.amt+p.travel});
+    t.innerHTML=(ti||INVPEND.length)?'<b>'+(INVPEND.length?'This item':'Total')+': '+money(ti)+'</b>'+((x.amt||x.travel)?' <span class="sm">(support '+money(x.amt)+(x.travel?' + travel '+money(x.travel):'')+')</span>':'')+(INVPEND.length?'<br><b>Invoice total ('+(INVPEND.length+(ti?1:0))+' items): '+money(pt+ti)+'</b>':''):''}}
 function invFeedback(line,date,h,amt,trav){
   var m=$('#msg'),ln=S.lines.find(function(x){return x.id===line}),c=ln&&S.comps.find(function(x){return x.id===ln.comp});
   if(!m||!ln||!c)return;
@@ -328,7 +334,7 @@ function alertRows(t,lid){var out=[],tl=lid&&S.lines.find(function(x){return x.i
     S.lines.forEach(function(l){if(l.comp!==c.id||isGen(l)||!(ltotal(l)>0)||(tl&&l.id!==lid))return;var ls=lstat(c,cs,l);chk(l.name,ls.ui.a,ls.mAvail,'this period');chk(l.name,ls.u.a,ls.tot,'whole plan')})});
   out.sort(function(a,b){return b.lv-a.lv});return out}
 function alertLine(r){return (r.lv===2?'🛑 ':r.lv===1?'⚠️ ':'🟡 ')+esc(r.t)}
-function alertHtml(rows){if(!rows.length)return '';return '<div style="margin-top:8px;padding:8px 10px;border-radius:12px;border:2px solid var(--bad)"><b style="color:var(--bad)">Funds alert</b>'+rows.slice(0,8).map(function(r){return '<div class="sm" style="color:var(--tx)">'+alertLine(r)+'</div>'}).join('')+(rows.length>8?'<div class="sm">and '+(rows.length-8)+' more on the Summary</div>':'')+'</div>'}
+function alertHtml(rows,title){if(!rows.length)return '';return '<div style="margin-top:8px;padding:8px 10px;border-radius:12px;border:2px solid var(--bad)"><b style="color:var(--bad)">'+(title||'Funds alert')+'</b>'+rows.slice(0,8).map(function(r){return '<div class="sm" style="color:var(--tx)">'+alertLine(r)+'</div>'}).join('')+(rows.length>8?'<div class="sm">and '+(rows.length-8)+' more on the Summary</div>':'')+'</div>'}
 function alertCard(rows){var worst=rows[0].lv;return '<details class="card acc" data-o="alerts"'+(worst>=1||OPEN.alerts?' open':'')+'><summary><span><span class="ttl">'+(worst===2?'🛑':'⚠️')+' Funds Alert</span><div class="sm">'+rows.length+' running low or over. Tap to see.</div></span><span class="chev">▾</span></summary>'+rows.slice(0,15).map(function(r){return '<div class="sm" style="padding:4px 0;color:var(--tx)">'+alertLine(r)+'</div>'}).join('')+(rows.length>15?'<div class="sm">and '+(rows.length-15)+' more</div>':'')+'<p class="hint">Yellow: 80% or more used. Warning: all used. Red: over the amount in your plan.</p></details>'}
 function invEditHtml(i){var l=S.lines.find(function(x){return x.id===i.line});
   return '<div style="border-top:1px solid var(--bd);padding:10px 0"><div class="sec">Change this invoice</div><label>Support item</label>'+itemSelect('e-line',i.line)+'<div class="sm" id="e-name">'+esc(itemInfo(l))+'</div><label>Date</label><input type="date" id="e-date" value="'+esc(i.date)+'"><div class="grid"><div><label>Hours</label><input id="e-hours" type="number" step="any" inputmode="decimal" value="'+esc(i.hours||'')+'"></div><div><label>Amount charged ($)</label><input id="e-amt" type="number" step="any" inputmode="decimal" value="'+esc(i.amt||'')+'"></div></div><div class="grid"><div><label>Travel km</label><input id="e-km" type="number" step="any" inputmode="decimal" value="'+esc(i.km||'')+'"></div><div><label>Travel amount ($)</label><input id="e-trav" type="number" step="any" inputmode="decimal" value="'+esc(i.travel||'')+'"></div></div><label>Invoice number</label><input id="e-num" value="'+esc(i.num||'')+'"><label>Provider name</label><input id="e-prov" value="'+esc(i.prov||'')+'"><label>Company</label><input id="e-co" value="'+esc(i.co||'')+'"><label>Note</label><input id="e-note" value="'+esc(i.note||'')+'"><div class="hint">If you picked the wrong item, choose the right one above. The amount moves off the old item and its category and onto the new one.</div><div id="e-msg" class="sm neg"></div><button class="full" data-act="saveinv" data-id="'+i.id+'">Save changes</button><button class="full sec2" data-act="cancelinv" style="margin-top:8px">Cancel</button></div>'}
@@ -337,7 +343,7 @@ function readInvItem(){return {line:$('#f-line').value,hours:parseFloat($('#f-ho
 function pendHtml(){if(!INVPEND.length)return '';var t=0;return '<div class="sec">Items on this invoice ('+INVPEND.length+')</div>'+INVPEND.map(function(x,i){var l=S.lines.find(function(y){return y.id===x.line});t+=x.amt+x.travel;return '<div class="inv" style="grid-template-columns:1fr auto auto"><div><b>'+esc(l?l.name:'')+'</b><div class="sm">'+(x.hours?hrs(x.hours):'')+'</div></div><div class="r"><b>'+money(x.amt+x.travel)+'</b></div><button class="x" data-act="delpend" data-id="'+i+'">✕</button></div>'}).join('')+'<div class="sm">Invoice total so far '+money(t)+'. Add the next item below, then tap Add invoice.</div>'}
 function invFeedbackMulti(its,date){var m=$('#msg');if(!m)return;var tot=0,rows='',seen={},al=[];
   its.forEach(function(x){var l=S.lines.find(function(y){return y.id===x.line}),rx=l&&lrate(l,pd(date)),mx=(rx&&x.hours)?Math.round(x.hours*rx*100)/100:0;tot+=x.amt+x.travel;rows+='<br>'+esc(l?l.name:'')+': '+money(x.amt+x.travel)+(x.hours?' · '+hrs(x.hours):'');
-    if(mx&&x.amt>mx+0.005)al.push({lv:2,t:l.name+': '+money(x.amt-mx)+' over the maximum rate for these hours'});
+    overMax(x,date).forEach(function(r){al.push(r)});
     alertRows(pd(date),x.line).forEach(function(r){if(!seen[r.t]){seen[r.t]=1;al.push(r)}})});
   al.sort(function(a,b){return b.lv-a.lv});m.style.color='var(--tx)';
   m.innerHTML='<b style="color:var(--ok)">Invoice added 🎉</b><br>'+its.length+' items, '+money(tot)+' in total.'+rows+alertHtml(al)}
@@ -351,12 +357,20 @@ function histListHtml(){
   }).join('')||'<p class="sm">'+(HQ?'No invoices match that search.':'No invoices yet.')+'</p>';
   return (HQ?'<div class="sm" style="padding:4px 0"><b>'+ms.length+' of '+S.inv.length+' invoice items match</b> \u00b7 '+money(tt)+'</div>':'')+out;
 }
+function numMatch(num,prov){num=(num||'').trim().toLowerCase();prov=(prov||'').trim().toLowerCase();if(!num)return null;return S.inv.find(function(z){return z.num&&z.num.toLowerCase()===num&&(!prov||!z.prov||z.prov.toLowerCase()===prov)})||null}
+function dupReasons(its,date,num,prov){var out=[],nm=numMatch(num,prov),nmz=function(v){return Math.round((+v||0)*100)/100};
+  if(nm)out.push('Invoice number <b>'+esc(num)+'</b> is already in History ('+show(pd(nm.date))+(nm.prov?', '+esc(nm.prov):'')+').');
+  its.forEach(function(x,k){var l=S.lines.find(function(y){return y.id===x.line}),nme=l?esc(l.name):'This item';
+    var same=S.inv.find(function(z){return z.line===x.line&&z.date===date&&nmz(z.amt)===nmz(x.amt)&&nmz(z.hours)===nmz(x.hours)&&nmz(z.travel)===nmz(x.travel)&&(!prov||!z.prov||z.prov.toLowerCase()===prov.toLowerCase())});
+    if(same)out.push(nme+' for '+money(nmz(x.amt)+nmz(x.travel))+' on '+show(pd(date))+' is already in History'+(same.num?' (invoice '+esc(same.num)+')':'')+'.');
+    else for(var j=0;j<k;j++){var y=its[j];if(y.line===x.line&&nmz(y.amt)===nmz(x.amt)&&nmz(y.hours)===nmz(x.hours)&&nmz(y.travel)===nmz(x.travel)){out.push(nme+' for '+money(nmz(x.amt)+nmz(x.travel))+' is on this invoice twice.');break}}});
+  return out}
 function invView(){
   var opts=S.comps.map(function(c){var ls=S.lines.filter(function(l){return l.comp===c.id});return ls.length?'<optgroup label="'+esc(c.name)+'">'+ls.map(function(l){return '<option value="'+l.id+'"'+(l.id===lastLine?' selected':'')+'>'+esc((l.code?l.code+' \u2013 ':'')+l.name)+'</option>'}).join('')+'</optgroup>':''}).join('');
   var list=histListHtml();
-  return '<h1>🧾 Invoices</h1><details class="card acc" data-o="add"'+(OPEN.add?' open':'')+'><summary><span class="ttl">Add Invoice</span><span class="chev">▾</span></summary>'+(S.lines.length?'<label>Invoice number (optional)</label><input id="f-num" type="text" autocomplete="off" placeholder="e.g. INV-1042"><label>Provider name</label><input id="f-prov" list="f-pdl" type="text" autocomplete="off" placeholder="Tap to pick a saved provider, or type"><label>Company</label><input id="f-co" list="f-cdl" type="text" autocomplete="off" placeholder="Tap to pick, or type"><p class="hint">Fill in either or both. New ones are saved to the list when you add the invoice.</p>'+provLists()+'<div id="f-pend">'+pendHtml()+'</div><label>Support item</label>'+itemSelect('f-line',lastLine)+'<div id="f-name" class="sm" style="margin-top:4px">'+esc(itemInfo(S.lines.find(function(x){return x.id===lastLine})))+'</div><label>Or type an item number</label><input id="f-code" placeholder="e.g. 01_011_0107_1_1" autocomplete="off">':'<p class="hint">Add supports in the Plan tab first.</p>')+'<label>Date</label><input type="date" id="f-date" value="'+fd(today())+'">'+
+  return '<h1>🧾 Invoices</h1><details class="card acc" data-o="add"'+(OPEN.add?' open':'')+'><summary><span class="ttl">Add Invoice</span><span class="chev">▾</span></summary>'+(S.lines.length?'<label>Invoice number (optional)</label><input id="f-num" type="text" autocomplete="off" placeholder="e.g. INV-1042"><div id="f-dup" class="sm" style="color:var(--bad)"></div><label>Provider name</label><input id="f-prov" list="f-pdl" type="text" autocomplete="off" placeholder="Tap to pick a saved provider, or type"><label>Company</label><input id="f-co" list="f-cdl" type="text" autocomplete="off" placeholder="Tap to pick, or type"><p class="hint">Fill in either or both. New ones are saved to the list when you add the invoice.</p>'+provLists()+'<div id="f-pend">'+pendHtml()+'</div><label>Support item</label>'+itemSelect('f-line',lastLine)+'<div id="f-name" class="sm" style="margin-top:4px">'+esc(itemInfo(S.lines.find(function(x){return x.id===lastLine})))+'</div><label>Or type an item number</label><input id="f-code" placeholder="e.g. 01_011_0107_1_1" autocomplete="off">':'<p class="hint">Add supports in the Plan tab first.</p>')+'<label>Date</label><input type="date" id="f-date" value="'+fd(today())+'">'+
   '<div class="grid"><div><label>Hours</label><input id="f-hours" type="number" step="any" inputmode="decimal"></div><div><label>Amount charged ($)</label><div class="dl"><span>$</span><input id="f-amt" type="number" step="any" inputmode="decimal" placeholder="0.00"></div></div></div>'+
-  '<div id="f-warn" class="hint" style="display:none;margin-top:6px"></div><label>Travel (optional)</label><div class="grid"><div><input id="f-km" type="number" step="any" inputmode="decimal" placeholder="Kilometres"></div><div><div class="dl"><span>$</span><input id="f-trav" type="number" step="any" inputmode="decimal" placeholder="Travel amount"></div></div></div><label>Travel rate per km</label><div class="dl"><span>$</span><input id="f-trate" type="number" step="any" inputmode="decimal" value="'+trRate()+'"></div><p class="hint">Travel amount fills in from the kilometres \u00d7 this rate (check your price guide). You can still change it. Travel comes out of the same support.</p><button class="full sec2" data-act="invmore">+ Add another item to this invoice</button><label>Note (optional)</label><input id="f-note" type="text"><button class="full" data-act="addinv">Add invoice</button><div id="msg"></div></details><details class="card acc" data-o="hist"'+(OPEN.hist?' open':'')+'><summary><span class="ttl">History</span><span class="chev">▾</span></summary>'+(INVMSG?'<div style="padding:6px 0">'+INVMSG+'</div>':'')+'<input id="h-q" placeholder="Search by invoice number, provider, item or note" value="'+esc(HQ)+'" autocomplete="off"><div id="h-list">'+list+'</div></details>'+expCard()+provCard();
+  '<div id="f-warn" class="hint" style="display:none;margin-top:6px"></div><label>Travel (optional)</label><div class="grid"><div><input id="f-km" type="number" step="any" inputmode="decimal" placeholder="Kilometres"></div><div><div class="dl"><span>$</span><input id="f-trav" type="number" step="any" inputmode="decimal" placeholder="Travel amount"></div></div></div><label>Travel rate per km</label><div class="dl"><span>$</span><input id="f-trate" type="number" step="any" inputmode="decimal" value="'+trRate()+'"></div><p class="hint">Travel amount fills in from the kilometres \u00d7 this rate (check your price guide). You can still change it. Travel comes out of the same support.</p><div id="f-total" class="sm" style="margin-top:6px;color:var(--tx)"></div><button class="full sec2" data-act="invmore">+ Add another item to this invoice</button><label>Note (optional)</label><input id="f-note" type="text"><button class="full" data-act="addinv">Add invoice</button><div id="msg"></div></details><details class="card acc" data-o="hist"'+(OPEN.hist?' open':'')+'><summary><span class="ttl">History</span><span class="chev">▾</span></summary>'+(INVMSG?'<div style="padding:6px 0">'+INVMSG+'</div>':'')+'<input id="h-q" placeholder="Search by invoice number, provider, item or note" value="'+esc(HQ)+'" autocomplete="off"><div id="h-list">'+list+'</div></details>'+expCard()+provCard();
 }
 
 var STATES=['National','Remote','Very Remote','QLD','NSW','ACT','NT','SA','TAS','VIC','WA'],GUIDE=null;
@@ -1134,7 +1148,9 @@ function planView(){
 }
 
 
-var VERSION='0.72',LOG=[
+var VERSION='0.74',LOG=[
+['0.74','2 Dec 2026',['Duplicate invoice alert: the app warns if the invoice number is already saved, or if the same item, date, hours and amounts are already in History, or repeated on the same invoice. Tap Add invoice again to add it anyway']],
+['0.73','2 Dec 2026',['Add Invoice shows the total as you type (support plus travel, and the whole invoice when there is more than one item)','Warns when the amount charged is over the NDIS maximum for the hours, and now also when travel is over the maximum for the kilometres at your travel rate per km','The same warnings show after adding or changing an invoice']],
 ['0.72','2 Dec 2026',['Cleaner support item list on invoices: the item number then the name, grouped under each funding. The category shows under the box once you pick one']],
 ['0.71','2 Dec 2026',['Invoices can have an invoice number. It shows in History and the PDF, can be changed later, and warns if the same number from the same provider is already saved','History has a search box: type an invoice number, provider, company, item name or note to find invoices, with the total of the matches']],
 ['0.70','2 Dec 2026',['An invoice can have more than one item: fill in an item, tap Add another item to this invoice, repeat, then tap Add invoice. Each item comes off its own support and category, and History shows they are one invoice']],
@@ -1457,25 +1473,26 @@ document.addEventListener('click',function(e){
     var ol=S.lines.find(function(x){return x.id===iv.line}),nln=S.lines.find(function(x){return x.id===nl});snap('Changed an invoice');
     iv.line=nl;iv.date=nd;iv.hours=nh;iv.amt=na;iv.km=nk;iv.travel=nt;var nn=$('#e-num').value.trim();S.inv.forEach(function(z){if(z===iv||(iv.grp&&z.grp===iv.grp)){if(nn)z.num=nn;else delete z.num}});iv.prov=$('#e-prov').value.trim();iv.co=$('#e-co').value.trim();iv.note=$('#e-note').value.trim();
     provSave(iv.prov,iv.co);lastLine=nl;EDINV=null;save();
-    INVMSG='<b style="color:var(--ok)">Invoice changed ✅</b><div class="sm" style="color:var(--tx)">'+(ol&&nln&&ol.id!==nln.id?'Moved from '+esc(ol.name)+' to '+esc(nln.name)+'. The amount now comes off the new item and its category, and is back on the old one.':'Saved against '+esc(nln?nln.name:'the item')+'.')+'</div>'+alertHtml(alertRows(pd(nd),nl));
+    INVMSG='<b style="color:var(--ok)">Invoice changed ✅</b><div class="sm" style="color:var(--tx)">'+(ol&&nln&&ol.id!==nln.id?'Moved from '+esc(ol.name)+' to '+esc(nln.name)+'. The amount now comes off the new item and its category, and is back on the old one.':'Saved against '+esc(nln?nln.name:'the item')+'.')+'</div>'+alertHtml(overMax({line:nl,hours:nh,amt:na,km:nk,travel:nt},nd),'Over the NDIS maximum')+alertHtml(alertRows(pd(nd),nl));
     render();toast('Invoice changed',true)}
   else if(a==='invmore'){var ci=readInvItem();if(!ci.line||(!ci.hours&&!ci.amt&&!ci.travel)){$('#msg').textContent='Pick a support item and enter hours, an amount or travel first.';return}
     $('#msg').textContent='';INVPEND.push(ci);lastLine=ci.line;
     ['f-hours','f-amt','f-km','f-trav'].forEach(function(k){var e=$('#'+k);if(e)e.value=''});var fl9=$('#f-line');if(fl9)fl9.value='';var fc9=$('#f-code');if(fc9)fc9.value='';var fn9=$('#f-name');if(fn9)fn9.textContent='';var fw9=$('#f-warn');if(fw9)fw9.style.display='none';
-    $('#f-pend').innerHTML=pendHtml()}
-  else if(a==='delpend'){INVPEND.splice(+id,1);$('#f-pend').innerHTML=pendHtml()}
+    $('#f-pend').innerHTML=pendHtml();warnAmt()}
+  else if(a==='delpend'){INVPEND.splice(+id,1);$('#f-pend').innerHTML=pendHtml();warnAmt()}
   else if(a==='addinv'){INVMSG='';
     var date=$('#f-date').value,cur=readInvItem(),its=INVPEND.slice(),has=cur.line||cur.hours||cur.amt||cur.travel,ok=cur.line&&(cur.hours||cur.amt||cur.travel);
     if(has&&!ok){$('#msg').textContent='Pick a support item and enter hours, an amount or travel, or clear that item.';return}
     if(ok)its.push(cur);
     if(!date||!its.length){$('#msg').textContent='Pick a support and date, and enter hours, an amount or travel.';return}
-    var grp=uid(),pv=$('#f-prov').value.trim(),co9=$('#f-co').value.trim(),nt=$('#f-note').value.trim(),num=$('#f-num').value.trim(),dup=num&&S.inv.find(function(z){return z.num&&z.num.toLowerCase()===num.toLowerCase()&&(z.prov||'').toLowerCase()===pv.toLowerCase()});
-    if(dup&&DUPOK!==num+'|'+pv){DUPOK=num+'|'+pv;$('#msg').innerHTML='<b style="color:var(--bad)">\u26a0\ufe0f Invoice number '+esc(num)+' is already in History ('+show(pd(dup.date))+(dup.prov?', '+esc(dup.prov):'')+').</b> Tap Add invoice again to add it anyway.';return}DUPOK='';
+    var grp=uid(),pv=$('#f-prov').value.trim(),co9=$('#f-co').value.trim(),nt=$('#f-note').value.trim(),num=$('#f-num').value.trim(),dr=dupReasons(its,date,num,pv);
+    if(dr.length&&DUPOK!==JSON.stringify(dr)){DUPOK=JSON.stringify(dr);$('#msg').innerHTML='<b style="color:var(--bad)">\u26a0\ufe0f This looks like a duplicate.</b>'+dr.map(function(t){return '<div class="sm" style="color:var(--tx)">'+t+'</div>'}).join('')+'<div class="sm">Tap Add invoice again to add it anyway, or change it first.</div>';return}DUPOK='';
     its.forEach(function(x){var r={id:uid(),date:date,line:x.line,hours:x.hours,amt:x.amt,km:x.km,travel:x.travel,prov:pv,co:co9,note:nt};if(num)r.num=num;if(its.length>1)r.grp=grp;S.inv.push(r)});
     provSave($('#f-prov').value,$('#f-co').value);var one=its[0];lastLine=its[its.length-1].line;INVPEND=[];
     var lnx=S.lines.find(function(x){return x.id===one.line}),rx=lnx&&lrate(lnx,pd(date)),over=(its.length===1&&rx&&one.hours&&one.amt>Math.round(one.hours*rx*100)/100+0.005)?one.amt-Math.round(one.hours*rx*100)/100:0;
+    var ovs=its.length===1?overMax(one,date):[];
     save();render();
-    if(its.length===1){invFeedback(one.line,date,one.hours,one.amt+one.travel,one.travel);if(over&&$('#msg'))$('#msg').insertAdjacentHTML('beforeend','<br><b style="color:var(--bad,#c0392b)">⚠️ '+money(over)+' over the maximum rate for these hours.</b>')}
+    if(its.length===1){invFeedback(one.line,date,one.hours,one.amt+one.travel,one.travel);if(ovs.length&&$('#msg'))$('#msg').insertAdjacentHTML('beforeend',alertHtml(ovs,'Over the NDIS maximum'))}
     else invFeedbackMulti(its,date);
   }
 });
@@ -1489,6 +1506,7 @@ document.addEventListener('input',function(e){
   if(dt.mwc&&MW){var mc=MW.comps[+dt.mwc];if(mc&&dt.k!=='months'&&dt.k!=='type'){mc[dt.k]=(dt.k==='total'||dt.k==='tr')?(parseFloat(e.target.value)||0):e.target.value;mwSave()}return}
   if(dt.mwp&&MW){var pp=dt.mwp.split(':'),pc=MW.comps[+pp[0]];if(pc){pc.amts[+pp[1]]=parseFloat(e.target.value)||0;var sl=$('#mws-'+pp[0]);if(sl)sl.innerHTML=mwSumHtml(pc);mwSave()}return}
   if(e.target.id==='sp-a1'){var tt=parseFloat(e.target.dataset.total)||0,v1=parseFloat(e.target.value)||0;$('#sp-a2').value=v1>0&&tt>v1?Math.round((tt-v1)*100)/100:'';return}
+  if(e.target.id==='f-num'||e.target.id==='f-prov'){var dn=$('#f-dup'),nmv=$('#f-num')&&$('#f-num').value,dm=numMatch(nmv,$('#f-prov')&&$('#f-prov').value);if(dn)dn.innerHTML=dm?'\u26a0\ufe0f Invoice number '+esc(nmv.trim())+' is already in History ('+show(pd(dm.date))+(dm.prov?', '+esc(dm.prov):'')+').':''}
   if(e.target.id==='h-q'){HQ=e.target.value;var hl=$('#h-list');if(hl)hl.innerHTML=histListHtml();return}
   if(e.target.id==='mw-q'){$('#mw-res').innerHTML=cresHtml(e.target.value,+$('#mw-qc').value);return}
   if(e.target.id==='mw-name'){e.target.dataset.auto=''}
@@ -1500,15 +1518,15 @@ document.addEventListener('input',function(e){
   if(e.target.id==='ps-q'&&STAGE){STAGE.q=e.target.value;psRefresh();return}
   if(e.target.id==='pgv-q'&&GUIDE){$('#pgv-list').innerHTML=pgViewHtml(e.target.value);return}
   if(e.target.id==='f-prov'){var pv=e.target.value.trim().toLowerCase(),pm=provAll().filter(function(x){return x.n&&x.n.toLowerCase()===pv});if(pm.length&&!$('#f-co').value)$('#f-co').value=pm[0].c||'';return}
-  if(e.target.id==='f-amt'||e.target.id==='f-date'){warnAmt();return}
-  if(e.target.id==='f-km'||e.target.id==='f-trate'){var rt=parseFloat($('#f-trate').value)||0,kk=parseFloat($('#f-km').value)||0;if(e.target.id==='f-trate'){try{localStorage.setItem('ndis2trate',String(rt))}catch(x){}}$('#f-trav').value=kk&&rt?(Math.round(kk*rt*100)/100):'';return}
+  if(e.target.id==='f-amt'||e.target.id==='f-date'||e.target.id==='f-trav'){warnAmt();return}
+  if(e.target.id==='f-km'||e.target.id==='f-trate'){var rt=parseFloat($('#f-trate').value)||0,kk=parseFloat($('#f-km').value)||0;if(e.target.id==='f-trate'){try{localStorage.setItem('ndis2trate',String(rt))}catch(x){}}$('#f-trav').value=kk&&rt?(Math.round(kk*rt*100)/100):'';warnAmt();return}
   if(e.target.id==='f-hours'||e.target.id==='f-line'){
     var l=S.lines.find(function(x){return x.id===$('#f-line').value}),h=parseFloat($('#f-hours').value);
     warnAmt();
   }
 });
 document.addEventListener('change',function(e){
-  if(e.target.id==='f-line'){var nm2=$('#f-name'),fl2=S.lines.find(function(x){return x.id===e.target.value});if(nm2)nm2.textContent=itemInfo(fl2);var fc=$('#f-code');if(fc)fc.value=fl2?lineKey(fl2):'';return}
+  if(e.target.id==='f-line'){var nm2=$('#f-name'),fl2=S.lines.find(function(x){return x.id===e.target.value});if(nm2)nm2.textContent=itemInfo(fl2);var fc=$('#f-code');if(fc)fc.value=fl2?lineKey(fl2):'';warnAmt();return}
   if(e.target.id==='e-line'){var nm3=$('#e-name'),fl3=S.lines.find(function(x){return x.id===e.target.value});if(nm3)nm3.textContent=itemInfo(fl3);return}
   if(MW&&e.target.id==='mw-qc'){$('#mw-res').innerHTML=cresHtml($('#mw-q').value,+e.target.value);return}
   if(MW&&e.target.id==='mw-u'){var uu=e.target.value;$('#mw-ul').textContent=uu+'s';$('#mw-wk').value=mwUnitN(uu);mwCalc();return}
